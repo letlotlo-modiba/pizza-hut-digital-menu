@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Pizza Hut South Africa — Digital Menu</title>
+        <link rel="stylesheet" href="css/style.css">
+    </head>
+    <body>
+        <header class="site-header">
+            <div class="header-inner">
+                <div class="header-brand">
+                    <!-- Inline SVG Wordmark -->
+                    <div class="wordmark" aria-label="Pizza Hut South Africa">
+                        <svg viewBox="0 0 260 62" class="wordmark-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pizza Hut South Africa">
+
+                            <!-- Roof shape -->
+                            <path d="M8 52 L58 6 L108 52 Z" fill="#E31837"/>
+                            <path d="M8 52 L58 6 L108 52 Z" fill="url(#roofGrad)" opacity="0.3"/>
+
+                            <!-- Pizza text inside roof -->
+                            <text x="58" y="42" text-anchor="middle" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="16" fill="#FFFFFF" letter-spacing="1">PIZZA</text>
+
+                            <!-- Hut to right of roof -->
+                            <text x="120" y="44" font-family="'Arial Black', 'Helvetica Neue', Arial, sans-serif" font-weight="900" font-size="22" fill="#E31837" font-style="italic">HUT</text>
+
+                            <!-- South Africa badge -->
+                            <rect x="118" y="48" width="110" height="12" rx="6" fill="#E31837"/>
+                            <text x="173" y="57" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="7" fill="#FFFFFF" letter-spacing="1.5">SOUTH AFRICA</text>
+                            <defs>
+                                <linearGradient id="roofGrad" x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.4"/>
+                                    <stop offset="100%" stop-color="#000000" stop-opacity="0.2"/>
+                                </linearGradient>
+                            </defs>
+                        </svg>
+                    </div>
+                    <!-- Tagline -->
+                    <p class="tagline">No one outpizzas the hut. Made fresh in South Africa.</p>
+                </div>
+
+                <!-- Live open/closed badge & opening hours -->
+                <div class="header-meta">
+                    <div id="open-badge" class="open-badge" aria-live="polite">
+                        <span class="open-dot"></span>
+                        <span class="open-text">Loading...</span>
+                    </div>
+                    <p class="opening-hours">Mon–Sun: 10:00 – 21:00</p>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="site-main">
+
+            <!-- Search Bar -->
+            <div class="search-bar">
+                <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8"/>
+                    <path d="M21 21l-4.35-4.35"/>
+                </svg>
+                <input type="search" id="search-input" class="search-input" placeholder="Search menu..." aria-label="Search menu">
+                <button id="search-clear" class="search-clear" aria-label="Clear search" style="display:none;">&times;</button>
+            </div>
+
+            <!-- Filter Chips -->
+            <div class="filter-bar" role="toolbar" aria-label="Filters">
+                <button class="filter-chip active" data-filter="all" aria-pressed="true">All</button>
+                <button class="filter-chip" data-filter="vegetarian" aria-pressed="false">Vegetarian</button>
+                <button class="filter-chip" data-filter="spicy" aria-pressed="false">Spicy</button>
+                <button class="filter-chip" data-filter="deal" aria-pressed="false">Deals</button>
+            </div>
+
+            <!-- Category Navigation (sticky pills) -->
+            <div class="category-nav-sticky">
+                <nav class="category-nav" aria-label="Menu categories">
+                    <button class="cat-pill active" data-cat="all" aria-current="page">All <span class="cat-count">(21)</span></button>
+                    <button class="cat-pill" data-cat="deals">Deals <span class="cat-count">(4)</span></button>
+                    <button class="cat-pill" data-cat="pizzas">Pizzas <span class="cat-count">(5)</span></button>
+                    <button class="cat-pill" data-cat="sides">Sides <span class="cat-count">(4)</span></button>
+                    <button class="cat-pill" data-cat="desserts">Desserts <span class="cat-count">(4)</span></button>
+                    <button class="cat-pill" data-cat="drinks">Drinks <span class="cat-count">(4)</span></button>
+                </nav>
+            </div>
+
+            <!-- Menu Grid -->
+            <div id="menu-grid" class="menu-grid" role="list">
+                <!-- Items injected by JS -->
+            </div>
+
+            <!-- No Results State -->
+            <div id="no-results" class="no-results" style="display:none;">
+                <p>No items match your search.</p>
+                <button id="reset-filters" class="btn-reset">Clear all filters</button>
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="site-footer">
+            <p>&copy; 2026 Pizza Hut South Africa. All rights reserved.</p>
+            <p class="footer-note">Prices include VAT. Menu items subject to availability.</p>
+        </footer>
+
+        <script src="js/menu.js"></script>
+    </body>
+</html>
