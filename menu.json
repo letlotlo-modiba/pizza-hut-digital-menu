@@ -1,0 +1,255 @@
+{
+    "restaurant": {
+        "name": "Pizza Hut",
+        "region": "South Africa",
+        "tagline": "No one outpizzas the hut.",
+        "currency": "R",
+        "timezone": "Africa/Johannesburg",
+        "hours": "10:00 - 21:00"
+    },
+
+    "categories": [
+        {"id": "deals", "name":"Deals"},
+        {"id": "pizzas", "name": "Pizzas"},
+        {"id": "sides", "name": "Sides"},
+        {"id": "desserts", "name": "Desserts"},
+        {"id": "drinks", "name": "Drinks"}
+    ],
+
+    "items": [
+        {
+            "id": "deal-1",
+            "categoryId": "deals",
+            "name": "Family Feast Deal",
+            "description": "Two large 1-topping pizzas, garlic dough balls and 2L drink.",
+            "price": 249.90,
+            "tags": ["deals", "popular"],
+            "dietary": [],
+            "serves": "3-4 people"
+        },
+
+        {
+            "id": "deal-2",
+            "categoryId": "deals",
+            "name": "Duo Deal",
+            "description": "Two medium pizzas and two drinks of choice.",
+            "price": 159.90,
+            "tags": ["deal"],
+            "dietry": [],
+            "serves": "2 people"
+        },
+
+        {
+            "id": "deal-3",
+            "categoryId": "deals",
+            "name": "Solo Lunch Deal",
+            "description": "One personal pizza, side order and drink.", 
+            "price": 99.90,
+            "tags": ["deal"],
+            "dietary": [],
+            "serves": "1 person"
+        },
+
+        {
+            "id": "deal-4",
+            "categoryId": "deals",
+            "name": "Dessert Duo Deal",
+            "description": "Two lava cakes with vanilla ice cream.", 
+            "price": 89.90,
+            "tags": ["deal"],
+            "dietary": ["vegetarian"]
+        },
+
+        {
+            "id": "piz-1",
+            "categoryId": "pizzas",
+            "name": "Classic Cheese & Tomato",
+            "description": "Mozzarella, oregano tomato sauce on hand-tossed dough.",
+            "price": 129.90,
+            "tags": ["popular"],
+            "dietary": ["vegetarian"],
+            "sizes": [
+                { "label": "Medium", "price": 129.90 },
+                { "label": "Large", "price": 164.90 }
+            ]
+        },
+
+        {
+            "id": "piz-2",
+            "categoryId": "pizzas",
+            "name": "Chicken Tikka",
+            "description": "Tikka-marinated chicken, red onions, peppers, mozzarella.",
+            "price": 174.90,
+            "tags": ["popular"],
+            "dietary": [],
+            "sizes": [
+                { "label": "Medium", "price": 174.90 },
+                { "label": "Large", "price": 209.90 }
+            ]
+        },
+
+        {
+            "id": "piz-3",
+            "categoryId": "pizzas",
+            "name": "Hot & Spicy Beef",
+            "description": "Spicy minced beef, jalapeños, chilli flakes, mozzarella.",
+            "price": 184.90,
+            "tags": ["spicy"],
+            "dietary": ["spicy"],
+            "sizes": [
+                { "label": "Medium", "price": 184.90 },
+                { "label": "Large", "price": 219.90 }
+            ]
+        },
+
+        {
+            "id": "piz-4",
+            "categoryId": "pizzas",
+            "name": "Veggie Supreme",
+            "description": "Mushrooms, green peppers, red onions, olives, sweetcorn.",
+            "price": 159.90,
+            "tags": [],
+            "dietary": ["vegetarian"],
+            "sizes": [
+                { "label": "Medium", "price": 159.90 },
+                { "label": "Large", "price": 194.90 }
+            ]
+        },
+
+        {
+            "id": "piz-5",
+            "categoryId": "pizzas",
+            "name": "BBQ Chicken Pizza",
+            "description": "BBQ sauce base, grilled chicken, red onions, mozzarella.",
+            "price": 179.90,
+            "tags": [],
+            "dietary": [],
+            "sizes": [
+                { "label": "Medium", "price": 179.90 },
+                { "label": "Large", "price": 214.90 }
+            ]
+        },
+
+        {
+            "id": "side-1",
+            "categoryId": "sides",
+            "name": "Garlic Dough Balls (4pc)",
+            "description": "Oven-baked dough balls with garlic butter and herbs.",
+            "price": 49.90,
+            "tags": ["popular"],
+            "dietary": ["vegetarian"]
+
+        },
+
+        {
+             "id": "side-2",
+            "categoryId": "sides",
+            "name": "Cheesy Garlic Bread",
+            "description": "Toasted garlic bread topped with mozzarella.",
+            "price": 54.90,
+            "tags": [],
+            "dietary": ["vegetarian"]
+        },
+
+        {
+            "id": "side-3",
+            "categoryId": "sides",
+            "name": "Peri-Peri Chicken Wings (6pc)",
+            "description": "Flame-grilled wings tossed in peri-peri sauce.",
+            "price": 79.90,
+            "tags": ["spicy"],
+            "dietary": ["spicy"]
+        },
+
+        {
+            "id": "side-4",
+            "categoryId": "sides",
+            "name": "Loaded Cheese Fries",
+            "description": "Crispy fries with cheese sauce and bacon bits.",
+            "price": 64.90,
+            "tags": [],
+            "dietary": []
+        },
+
+        {
+            "id": "des-1",
+            "categoryId": "desserts",
+            "name": "Chocolate Lava Cake",
+            "description": "Warm chocolate cake with a molten centre.",
+            "price": 49.90,
+            "tags": ["popular"],
+            "dietary": ["vegetarian"]
+        },
+
+        {
+            "id": "des-2",
+            "categoryId": "desserts",
+            "name": "New York Cheesecake",
+            "description": "Creamy baked cheesecake with berry compote.",
+            "price": 54.90,
+            "tags": [],
+            "dietary": ["vegetarian"]
+        },
+
+        {
+            "id": "des-3",
+            "categoryId": "desserts",
+            "name": "Cinnamon Knots (3pc)",
+            "description": "Warm dough knots dusted with cinnamon sugar.",
+            "price": 39.90,
+            "tags": [],
+            "dietary": ["vegetarian"]
+        },
+
+        {
+            "id": "des-4",
+            "categoryId": "desserts",
+            "name": "Ice Cream Sundae",
+            "description": "Vanilla ice cream, chocolate sauce, crushed nuts.",
+            "price": 44.90,
+            "tags": [],
+            "dietary": ["vegetarian"]
+
+        },
+
+        {
+            "id": "drink-1",
+            "categoryId": "drinks",
+            "name": "Coca-Cola 500ml",
+            "description": "Chilled classic Coca-Cola.",
+            "price": 32.90,
+            "tags": [],
+            "dietary": []
+        },
+
+        {
+            "id": "drink-2",
+            "categoryId": "drinks",
+            "name": "Sprite 500ml",
+            "description": "Chilled lemon-lime soda.",
+            "price": 32.90,
+            "tags": [],
+            "dietary": []
+        },
+
+        {
+            "id": "drink-3",
+            "categoryId": "drinks",
+            "name": "Iced Tea (Peach)",
+            "description": "Slow-brewed peach iced tea.",
+            "price": 34.90,
+            "tags": [],
+            "dietary": ["vegetarian"]
+        },
+
+        {
+            "id": "drink-4",
+            "categoryId": "drinks",
+            "name": "Vanilla Milkshake",
+            "description": "Thick creamy shake blended with real vanilla.",
+            "price": 44.90,
+            "tags": ["popular"],
+            "dietary": ["vegetarian"]
+        }
+    ]
+}
