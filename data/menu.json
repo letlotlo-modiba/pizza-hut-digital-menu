@@ -9,11 +9,11 @@
     },
 
     "categories": [
-        {"id": "deals", "name":"Deals"},
-        {"id": "pizzas", "name": "Pizzas"},
-        {"id": "sides", "name": "Sides"},
-        {"id": "desserts", "name": "Desserts"},
-        {"id": "drinks", "name": "Drinks"}
+        {"id": "deals", "name":"Deals", "icon": "🎉"},
+        {"id": "pizzas", "name": "Pizzas", "icon": "🍕"},
+        {"id": "sides", "name": "Sides", "icon": "🍟"},
+        {"id": "desserts", "name": "Desserts", "icon": "🍰"},
+        {"id": "drinks", "name": "Drinks", "icon": "🥤"}
     ],
 
     "items": [

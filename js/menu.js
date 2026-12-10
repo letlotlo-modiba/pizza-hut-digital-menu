@@ -1,6 +1,10 @@
 // --- State ---
 let menuData = null;
-let activeCategory = "all";
+let sectionObserver = null;
+const visibleSections = new Set();
+let isProgrammaticScroll = false;
+let scrollLockTimer = null;
+let resizeTimer = null;
 let activeFilter = null;
 let searchQuery = "";
 let selectedSizes = {}; // { itemId: sizeLabel }
@@ -19,6 +23,8 @@ const searchClear = document.getElementById("search-clear");
 const noResults = document.getElementById("no-results");
 const resetFilterBtn = document.getElementById("reset-filters");
 const openBadge = document.getElementById("open-badge");
+const stickyControls = document.querySelector(".sticky-controls");
+const categoryNav = document.querySelector(".category-nav");
 
 function escapeHtml(value) {
   return String(value)
@@ -85,13 +91,112 @@ function renderCategoryCounts() {
     const cat = pill.dataset.cat;
     const countEl = pill.querySelector(".cat-count");
     if (!countEl) return;
-    if (cat === "all") {
-      countEl.textContent = `(${menuData.items.length})`;
+    const count = menuData.items.filter((i) => i.categoryId === cat).length;
+    countEl.textContent = `(${count})`;
+  });
+}
+
+// --- Sticky Offset & Scrollspy Helpers ---
+function syncStickyOffset() {
+  if (!stickyControls) return 0;
+  const height = Math.ceil(stickyControls.getBoundingClientRect().height);
+  document.documentElement.style.setProperty("--sticky-offset", `${height + 8}px`);
+  return height;
+}
+
+function setActivePill(catId) {
+  const pills = document.querySelectorAll(".cat-pill");
+  let activePill = null;
+
+  pills.forEach((pill) => {
+    const isMatch = pill.dataset.cat === catId && !pill.disabled;
+    pill.classList.toggle("active", isMatch);
+    if (isMatch) {
+      pill.setAttribute("aria-current", "page");
+      activePill = pill;
     } else {
-      const count = menuData.items.filter((i) => i.categoryId === cat).length;
-      countEl.textContent = `(${count})`;
+      pill.removeAttribute("aria-current");
     }
   });
+
+  // Keep active pill visible inside horizontal mobile nav without causing vertical scroll
+  if (activePill && categoryNav) {
+    const navRect = categoryNav.getBoundingClientRect();
+    const pillRect = activePill.getBoundingClientRect();
+    if (pillRect.left < navRect.left || pillRect.right > navRect.right) {
+      const targetLeft =
+        activePill.offsetLeft - categoryNav.clientWidth / 2 + activePill.offsetWidth / 2;
+      categoryNav.scrollTo({
+        left: Math.max(0, targetLeft),
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+    }
+  }
+}
+
+function getActiveSectionFromPosition(sections, stickyHeight) {
+  if (sections.length === 0) return null;
+
+  const atBottom =
+    window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+  if (atBottom) {
+    return sections[sections.length - 1].dataset.cat;
+  }
+
+  const firstVisible = sections.find((s) => visibleSections.has(s.dataset.cat));
+  if (firstVisible) {
+    return firstVisible.dataset.cat;
+  }
+
+  const thresholdY = stickyHeight + 20;
+  let current = sections[0].dataset.cat;
+  for (const section of sections) {
+    if (section.getBoundingClientRect().top <= thresholdY) {
+      current = section.dataset.cat;
+    } else {
+      break;
+    }
+  }
+  return current;
+}
+
+function setupScrollspy() {
+  if (sectionObserver) {
+    sectionObserver.disconnect();
+    sectionObserver = null;
+  }
+  visibleSections.clear();
+
+  const stickyHeight = syncStickyOffset();
+  const sections = Array.from(document.querySelectorAll(".menu-section"));
+  if (sections.length === 0) return;
+
+  sectionObserver = new IntersectionObserver(
+    (entries) => {
+      entries.forEach((entry) => {
+        const cat = entry.target.dataset.cat;
+        if (entry.isIntersecting) {
+          visibleSections.add(cat);
+        } else {
+          visibleSections.delete(cat);
+        }
+      });
+
+      if (isProgrammaticScroll) return;
+      const nextCat = getActiveSectionFromPosition(sections, stickyHeight);
+      if (nextCat) {
+        setActivePill(nextCat);
+      }
+    },
+    {
+      rootMargin: `-${stickyHeight + 12}px 0px -55% 0px`,
+      threshold: 0,
+    }
+  );
+
+  sections.forEach((section) => sectionObserver.observe(section));
 }
 
 // --- Filter & Search Logic ---
@@ -99,11 +204,6 @@ function getFilteredItems() {
   if (!menuData) return [];
 
   let items = menuData.items;
-
-  // Category filter
-  if (activeCategory !== "all") {
-    items = items.filter((i) => i.categoryId === activeCategory);
-  }
 
   // Tag / dietary filter
   if (activeFilter) {
@@ -166,46 +266,88 @@ function renderItemSizes(item) {
   </div>`;
 }
 
+// --- Render Card ---
+function renderCard(item) {
+  const activeSize = Array.isArray(item.sizes)
+    ? item.sizes.find((s) => s.label === selectedSizes[item.id]) ||
+      item.sizes[0]
+    : null;
+  const displayPrice = activeSize ? activeSize.price : item.price;
+  const tagsHtml = renderItemTags(item);
+  const sizeHtml = renderItemSizes(item);
+
+  return `<article class="menu-card" role="listitem" aria-label="${escapeHtml(item.name)}, R${displayPrice.toFixed(2)}">
+    <div class="card-body">
+      <div class="card-header">
+        <h3 class="card-name">${escapeHtml(item.name)}</h3>
+        <span class="card-price">R${displayPrice.toFixed(2)}</span>
+      </div>
+      <p class="card-description">${escapeHtml(item.description)}</p>
+      <div class="card-tags">
+        ${tagsHtml}
+      </div>
+      ${sizeHtml}
+    </div>
+  </article>`;
+}
+
 // --- Render Menu ---
 function renderMenu() {
+  if (!menuData) return;
   const items = getFilteredItems();
 
   if (items.length === 0) {
+    if (sectionObserver) {
+      sectionObserver.disconnect();
+      sectionObserver = null;
+    }
+    visibleSections.clear();
+    menuGrid.innerHTML = "";
     menuGrid.style.display = "none";
     noResults.style.display = "block";
+    document.querySelectorAll(".cat-pill").forEach((pill) => {
+      pill.disabled = true;
+      pill.classList.remove("active");
+      pill.removeAttribute("aria-current");
+    });
     return;
   }
 
   menuGrid.style.display = "";
   noResults.style.display = "none";
 
-  const html = items
-    .map((item) => {
-      const activeSize = Array.isArray(item.sizes)
-        ? item.sizes.find((s) => s.label === selectedSizes[item.id]) ||
-          item.sizes[0]
-        : null;
-      const displayPrice = activeSize ? activeSize.price : item.price;
-      const tagsHtml = renderItemTags(item);
-      const sizeHtml = renderItemSizes(item);
+  const activeCategoryIds = new Set();
+  const sectionsHtml = menuData.categories
+    .map((cat) => {
+      const catItems = items.filter((i) => i.categoryId === cat.id);
+      if (catItems.length === 0) return "";
+      activeCategoryIds.add(cat.id);
+      const headingLabel = cat.icon
+        ? `${escapeHtml(cat.icon)} ${escapeHtml(cat.name)}`
+        : escapeHtml(cat.name);
 
-      return `<article class="menu-card" role="listitem" aria-label="${escapeHtml(item.name)}, R${displayPrice.toFixed(2)}">
-        <div class="card-body">
-          <div class="card-header">
-            <h3 class="card-name">${escapeHtml(item.name)}</h3>
-            <span class="card-price">R${displayPrice.toFixed(2)}</span>
+      return `
+        <section id="cat-${escapeHtml(cat.id)}" class="menu-section" data-cat="${escapeHtml(cat.id)}" aria-labelledby="heading-${escapeHtml(cat.id)}">
+          <h2 id="heading-${escapeHtml(cat.id)}" class="section-heading">${headingLabel}</h2>
+          <div class="menu-grid" role="list">
+            ${catItems.map(renderCard).join("")}
           </div>
-          <p class="card-description">${escapeHtml(item.description)}</p>
-          <div class="card-tags">
-            ${tagsHtml}
-          </div>
-          ${sizeHtml}
-        </div>
-      </article>`;
+        </section>`;
     })
     .join("");
 
-  menuGrid.innerHTML = html;
+  menuGrid.innerHTML = sectionsHtml;
+
+  document.querySelectorAll(".cat-pill").forEach((pill) => {
+    pill.disabled = !activeCategoryIds.has(pill.dataset.cat);
+  });
+
+  setupScrollspy();
+  const sections = Array.from(document.querySelectorAll(".menu-section"));
+  const activeCat = getActiveSectionFromPosition(sections, syncStickyOffset());
+  if (activeCat) {
+    setActivePill(activeCat);
+  }
 }
 
 // --- Size Selection ---
@@ -242,18 +384,54 @@ menuGrid.addEventListener("click", (event) => {
   selectSize(btn.dataset.itemId, btn.dataset.size, price);
 });
 
-// Category pills
+// Category pills (jump to section)
 document.querySelectorAll(".cat-pill").forEach((pill) => {
   pill.addEventListener("click", () => {
-    document.querySelectorAll(".cat-pill").forEach((p) => {
-      p.classList.remove("active");
-      p.removeAttribute("aria-current");
+    const cat = pill.dataset.cat;
+    const targetSection = document.getElementById(`cat-${cat}`);
+    if (!targetSection) return;
+
+    syncStickyOffset();
+    setActivePill(cat);
+    isProgrammaticScroll = true;
+    clearTimeout(scrollLockTimer);
+    scrollLockTimer = setTimeout(() => {
+      isProgrammaticScroll = false;
+    }, 650);
+
+    const prefersReducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+    targetSection.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      block: "start",
     });
-    pill.classList.add("active");
-    pill.setAttribute("aria-current", "page");
-    activeCategory = pill.dataset.cat;
-    renderMenu();
   });
+});
+
+// Bottom-of-page scrollspy check (ensures last short category activates)
+window.addEventListener(
+  "scroll",
+  () => {
+    if (isProgrammaticScroll) return;
+    const sections = Array.from(document.querySelectorAll(".menu-section"));
+    if (sections.length === 0) return;
+
+    const atBottom =
+      window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    if (atBottom) {
+      setActivePill(sections[sections.length - 1].dataset.cat);
+    }
+  },
+  { passive: true }
+);
+
+// Recompute sticky offset and scrollspy margins on viewport resize
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    setupScrollspy();
+  }, 150);
 });
 
 // Filter chips
@@ -304,18 +482,7 @@ resetFilterBtn.addEventListener("click", () => {
   searchInput.value = "";
   searchQuery = "";
   searchClear.style.display = "none";
-  activeCategory = "all";
   activeFilter = null;
-
-  document.querySelectorAll(".cat-pill").forEach((p) => {
-    p.classList.remove("active");
-    p.removeAttribute("aria-current");
-  });
-  const allCatPill = document.querySelector('.cat-pill[data-cat="all"]');
-  if (allCatPill) {
-    allCatPill.classList.add("active");
-    allCatPill.setAttribute("aria-current", "page");
-  }
 
   document.querySelectorAll(".filter-chip").forEach((c) => {
     c.classList.remove("active");
@@ -331,4 +498,5 @@ resetFilterBtn.addEventListener("click", () => {
 });
 
 // --- Init ---
+syncStickyOffset();
 loadMenu();
