@@ -20,7 +20,9 @@ const TAG_LABELS = {
 const menuGrid = document.getElementById("menu-grid");
 const searchInput = document.getElementById("search-input");
 const searchClear = document.getElementById("search-clear");
+const searchStatus = document.getElementById("search-status");
 const noResults = document.getElementById("no-results");
+const noResultsMessage = document.getElementById("no-results-message");
 const resetFilterBtn = document.getElementById("reset-filters");
 const openBadge = document.getElementById("open-badge");
 const stickyControls = document.querySelector(".sticky-controls");
@@ -84,14 +86,18 @@ async function loadMenu() {
 }
 
 // --- Category Counts ---
-function renderCategoryCounts() {
+function renderCategoryCounts(items = menuData?.items || []) {
   if (!menuData) return;
+  const counts = new Map();
+  items.forEach((item) => {
+    counts.set(item.categoryId, (counts.get(item.categoryId) || 0) + 1);
+  });
+
   const pills = document.querySelectorAll(".cat-pill");
   pills.forEach((pill) => {
-    const cat = pill.dataset.cat;
     const countEl = pill.querySelector(".cat-count");
     if (!countEl) return;
-    const count = menuData.items.filter((i) => i.categoryId === cat).length;
+    const count = counts.get(pill.dataset.cat) || 0;
     countEl.textContent = `(${count})`;
   });
 }
@@ -215,11 +221,21 @@ function getFilteredItems() {
   // Search filter
   if (searchQuery) {
     const q = searchQuery.toLowerCase();
-    items = items.filter(
-      (i) =>
-        i.name.toLowerCase().includes(q) ||
-        i.description.toLowerCase().includes(q)
+    const categoryNames = new Map(
+      menuData.categories.map((c) => [c.id, c.name.toLowerCase()])
     );
+
+    items = items.filter((i) => {
+      const catName = categoryNames.get(i.categoryId) || "";
+      const tagsText = [...(i.dietary || []), ...(i.tags || [])].join(" ").toLowerCase();
+
+      return (
+        i.name.toLowerCase().includes(q) ||
+        i.description.toLowerCase().includes(q) ||
+        catName.includes(q) ||
+        tagsText.includes(q)
+      );
+    });
   }
 
   return items;
@@ -291,10 +307,33 @@ function renderCard(item) {
   </article>`;
 }
 
+// --- Search Status ---
+function formatFilterSummary() {
+  const parts = [];
+  if (searchQuery) parts.push(`"${searchQuery}"`);
+  if (activeFilter) parts.push(`${TAG_LABELS[activeFilter] || activeFilter} filter`);
+  return parts.join(" with the ");
+}
+
+function updateSearchStatus(itemsCount) {
+  if (!searchStatus) return;
+  const summary = formatFilterSummary();
+  if (!summary || itemsCount === 0) {
+    searchStatus.textContent = "";
+    return;
+  }
+
+  const noun = itemsCount === 1 ? "result" : "results";
+  searchStatus.textContent = `Showing ${itemsCount} ${noun} for ${summary}`;
+}
+
 // --- Render Menu ---
 function renderMenu() {
   if (!menuData) return;
   const items = getFilteredItems();
+
+  renderCategoryCounts(items);
+  updateSearchStatus(items.length);
 
   if (items.length === 0) {
     if (sectionObserver) {
@@ -305,6 +344,14 @@ function renderMenu() {
     menuGrid.innerHTML = "";
     menuGrid.style.display = "none";
     noResults.style.display = "block";
+
+    if (noResultsMessage) {
+      const summary = formatFilterSummary();
+      noResultsMessage.textContent = summary
+        ? `Nothing on the menu matched ${summary}.`
+        : "No menu items available.";
+    }
+
     document.querySelectorAll(".cat-pill").forEach((pill) => {
       pill.disabled = true;
       pill.classList.remove("active");
@@ -466,6 +513,9 @@ document.querySelectorAll(".filter-chip").forEach((chip) => {
 searchInput.addEventListener("input", (e) => {
   searchQuery = e.target.value.trim();
   searchClear.style.display = searchQuery ? "flex" : "none";
+  if (window.scrollY > 120) {
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
   renderMenu();
 });
 

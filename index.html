@@ -83,14 +83,16 @@
                 <button class="filter-chip" data-filter="deal" aria-pressed="false"><span aria-hidden="true">🎉</span> Deals</button>
             </div>
 
+            <p id="search-status" class="search-status" aria-live="polite"></p>
+            
             <!-- Menu Sections -->
             <div id="menu-grid" class="menu-sections">
                 <!-- Category sections injected by JS -->
             </div>
 
             <!-- No Results State -->
-            <div id="no-results" class="no-results" style="display:none;">
-                <p>No items match your search.</p>
+            <div id="no-results" class="no-results" style="display:none;" aria-live="polite">
+                <p id="no-results-message">No items match your search.</p>
                 <button id="reset-filters" class="btn-reset">Clear all filters</button>
             </div>
         </main>
