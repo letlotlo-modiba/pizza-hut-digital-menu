@@ -41,9 +41,12 @@
 
                 <!-- Live open/closed badge & opening hours -->
                 <div class="header-meta">
-                    <div id="open-badge" class="open-badge" aria-live="polite">
-                        <span class="open-dot"></span>
-                        <span class="open-text">Loading...</span>
+                    <div class="header-badges">
+                        <span id="table-badge" class="table-badge" style="display:none;"></span>
+                        <div id="open-badge" class="open-badge" aria-live="polite">
+                            <span class="open-dot"></span>
+                            <span class="open-text">Loading...</span>
+                        </div>
                     </div>
                     <p class="opening-hours">Mon–Sun: 10:00 – 21:00</p>
                 </div>
@@ -78,10 +81,14 @@
             <!-- Filter Chips -->
             <div class="filter-bar" role="toolbar" aria-label="Filters">
                 <button class="filter-chip active" data-filter="all" aria-pressed="true">All</button>
+                <button class="filter-chip" data-filter="popular" aria-pressed="false"><span aria-hidden="true">⭐</span> Popular</button>
                 <button class="filter-chip" data-filter="vegetarian" aria-pressed="false"><span aria-hidden="true">🌱</span> Vegetarian</button>
                 <button class="filter-chip" data-filter="spicy" aria-pressed="false"><span aria-hidden="true">🌶️</span> Spicy</button>
                 <button class="filter-chip" data-filter="deal" aria-pressed="false"><span aria-hidden="true">🎉</span> Deals</button>
             </div>
+
+            <!-- Deal of the Day Banner -->
+            <section id="deal-banner" class="deal-banner" aria-label="Deal of the Day" style="display:none;"></section>
 
             <p id="search-status" class="search-status" aria-live="polite"></p>
             
@@ -96,6 +103,52 @@
                 <button id="reset-filters" class="btn-reset">Clear all filters</button>
             </div>
         </main>
+
+        <!-- Floating Table Order Bar -->
+        <div id="order-bar" class="order-bar" style="display:none;">
+            <button type="button" id="order-bar-btn" class="order-bar-btn" aria-haspopup="dialog" aria-controls="order-drawer">
+                <span class="order-bar-summary">
+                    <span id="order-bar-count" class="order-bar-count">0 items</span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span id="order-bar-total" class="order-bar-total">R0.00</span>
+                </span>
+                <span class="order-bar-cta">View Order <span aria-hidden="true">&rarr;</span></span>
+            </button>
+        </div>
+
+        <!-- Slide-up Order Drawer -->
+        <div id="order-backdrop" class="order-backdrop" hidden></div>
+        <aside id="order-drawer" class="order-drawer" role="dialog" aria-modal="true" aria-labelledby="order-drawer-title" hidden>
+            <div class="order-drawer-header">
+                <div class="order-drawer-title-group">
+                    <h2 id="order-drawer-title" class="order-drawer-title">Your Order</h2>
+                    <span id="drawer-table-badge" class="table-badge" style="display:none;"></span>
+                </div>
+                <div class="order-drawer-header-actions">
+                    <button type="button" id="clear-order-btn" class="btn-clear-order">Clear</button>
+                    <button type="button" id="close-order-btn" class="btn-close-drawer" aria-label="Close order drawer">&times;</button>
+                </div>
+            </div>
+
+            <div class="order-drawer-body">
+                <ul id="order-items-list" class="order-items-list"></ul>
+                <p id="order-empty-state" class="order-empty-state" hidden>Your order tray is empty. Tap "+ Add" on any menu item to start.</p>
+
+                <div class="order-notes-group">
+                    <label for="order-notes" class="order-notes-label">Notes for kitchen or waiter</label>
+                    <textarea id="order-notes" class="order-notes-input" rows="2" maxlength="250" placeholder="e.g. Extra chilli, crispy base, allergic to nuts..."></textarea>
+                </div>
+            </div>
+
+            <div class="order-drawer-footer">
+                <div class="order-total-row">
+                    <span>Estimated Total</span>
+                    <strong id="order-drawer-total">R0.00</strong>
+                </div>
+                <button type="button" id="copy-order-btn" class="btn-copy-order">Copy Order for Waiter</button>
+                <p id="copy-order-feedback" class="copy-order-feedback" aria-live="polite"></p>
+            </div>
+        </aside>
 
         <!-- Footer -->
         <footer class="site-footer">

@@ -8,6 +8,51 @@ let resizeTimer = null;
 let activeFilter = null;
 let searchQuery = "";
 let selectedSizes = {}; // { itemId: sizeLabel }
+let copyFeedbackTimer = null;
+
+const ORDER_STORAGE_KEY = "ph_sa_table_order_v1";
+const activeTable = (() => {
+  const raw = new URLSearchParams(window.location.search).get("table");
+  return raw ? raw.trim().slice(0, 20) : "";
+})();
+
+function loadOrderState() {
+  const empty = { items: {}, notes: "" };
+  try {
+    const raw = localStorage.getItem(ORDER_STORAGE_KEY);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    const items = {};
+    if (parsed && typeof parsed.items === "object" && parsed.items !== null) {
+      Object.entries(parsed.items).forEach(([key, entry]) => {
+        if (
+          entry &&
+          typeof entry.itemId === "string" &&
+          typeof entry.name === "string" &&
+          Number.isInteger(entry.qty) &&
+          entry.qty > 0 &&
+          Number.isFinite(entry.price)
+        ) {
+          items[key] = {
+            itemId: entry.itemId,
+            name: entry.name,
+            size: typeof entry.size === "string" ? entry.size : "",
+            price: entry.price,
+            qty: entry.qty,
+          };
+        }
+      });
+    }
+    return {
+      items,
+      notes: typeof parsed?.notes === "string" ? parsed.notes : "",
+    };
+  } catch {
+    return empty;
+  }
+}
+
+let orderState = loadOrderState();
 
 const TAG_LABELS = {
   popular: "Popular",
@@ -18,6 +63,7 @@ const TAG_LABELS = {
 
 // --- DOM refs ---
 const menuGrid = document.getElementById("menu-grid");
+const dealBanner = document.getElementById("deal-banner");
 const searchInput = document.getElementById("search-input");
 const searchClear = document.getElementById("search-clear");
 const searchStatus = document.getElementById("search-status");
@@ -25,8 +71,24 @@ const noResults = document.getElementById("no-results");
 const noResultsMessage = document.getElementById("no-results-message");
 const resetFilterBtn = document.getElementById("reset-filters");
 const openBadge = document.getElementById("open-badge");
+const tableBadge = document.getElementById("table-badge");
+const drawerTableBadge = document.getElementById("drawer-table-badge");
 const stickyControls = document.querySelector(".sticky-controls");
 const categoryNav = document.querySelector(".category-nav");
+const orderBar = document.getElementById("order-bar");
+const orderBarBtn = document.getElementById("order-bar-btn");
+const orderBarCount = document.getElementById("order-bar-count");
+const orderBarTotal = document.getElementById("order-bar-total");
+const orderBackdrop = document.getElementById("order-backdrop");
+const orderDrawer = document.getElementById("order-drawer");
+const orderItemsList = document.getElementById("order-items-list");
+const orderEmptyState = document.getElementById("order-empty-state");
+const orderNotesInput = document.getElementById("order-notes");
+const orderDrawerTotal = document.getElementById("order-drawer-total");
+const copyOrderBtn = document.getElementById("copy-order-btn");
+const copyOrderFeedback = document.getElementById("copy-order-feedback");
+const clearOrderBtn = document.getElementById("clear-order-btn");
+const closeOrderBtn = document.getElementById("close-order-btn");
 
 function escapeHtml(value) {
   return String(value)
@@ -76,8 +138,10 @@ async function loadMenu() {
       throw new Error(`HTTP ${res.status}`);
     }
     menuData = await res.json();
+    reconcileOrderWithMenu();
     renderCategoryCounts();
     renderMenu();
+    renderOrderUI();
   } catch (err) {
     console.error("Failed to load menu:", err);
     menuGrid.innerHTML =
@@ -282,13 +346,393 @@ function renderItemSizes(item) {
   </div>`;
 }
 
+// --- Order Tray Helpers ---
+function saveOrderState() {
+  try {
+    localStorage.setItem(ORDER_STORAGE_KEY, JSON.stringify(orderState));
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
+function getActiveSizeForItem(item) {
+  if (!Array.isArray(item.sizes) || item.sizes.length === 0) return null;
+  return item.sizes.find((s) => s.label === selectedSizes[item.id]) || item.sizes[0];
+}
+
+function getCartKey(itemId, sizeLabel = "") {
+  return sizeLabel ? `${itemId}::${sizeLabel}` : itemId;
+}
+
+function reconcileOrderWithMenu() {
+  if (!menuData?.items) return;
+  const itemMap = new Map(menuData.items.map((item) => [item.id, item]));
+  const nextItems = {};
+
+  Object.entries(orderState.items).forEach(([key, entry]) => {
+    const item = itemMap.get(entry.itemId);
+    if (!item) return;
+
+    let price = item.price;
+    let sizeLabel = "";
+    if (Array.isArray(item.sizes) && item.sizes.length > 0) {
+      const matchedSize = item.sizes.find((s) => s.label === entry.size) || item.sizes[0];
+      price = matchedSize.price;
+      sizeLabel = matchedSize.label;
+    }
+
+    const canonicalKey = getCartKey(item.id, sizeLabel);
+    const existingQty = nextItems[canonicalKey]?.qty || 0;
+    nextItems[canonicalKey] = {
+      itemId: item.id,
+      name: item.name,
+      size: sizeLabel,
+      price,
+      qty: existingQty + entry.qty,
+    };
+  });
+
+  orderState.items = nextItems;
+  saveOrderState();
+}
+
+function renderOrderActionHtml(item, buttonLabel = "+ Add to Order") {
+  const activeSize = getActiveSizeForItem(item);
+  const sizeLabel = activeSize ? activeSize.label : "";
+  const cartKey = getCartKey(item.id, sizeLabel);
+  const qty = orderState.items[cartKey]?.qty || 0;
+  const itemLabel = sizeLabel ? `${item.name} (${sizeLabel})` : item.name;
+
+  if (qty === 0) {
+    return `<button type="button"
+                    class="btn-add-order"
+                    data-order-action="add"
+                    data-item-id="${escapeHtml(item.id)}"
+                    data-size="${escapeHtml(sizeLabel)}">${escapeHtml(buttonLabel)}</button>`;
+  }
+
+  return `<div class="qty-stepper" role="group" aria-label="Quantity for ${escapeHtml(itemLabel)}">
+    <button type="button"
+            class="qty-btn"
+            data-order-action="dec"
+            data-cart-key="${escapeHtml(cartKey)}"
+            aria-label="Decrease quantity of ${escapeHtml(itemLabel)}">&minus;</button>
+    <span class="qty-value">${qty}</span>
+    <button type="button"
+            class="qty-btn"
+            data-order-action="inc"
+            data-cart-key="${escapeHtml(cartKey)}"
+            aria-label="Increase quantity of ${escapeHtml(itemLabel)}">+</button>
+  </div>`;
+}
+
+function addItemToOrder(itemId, sizeLabel = "") {
+  if (!menuData?.items) return;
+  const item = menuData.items.find((i) => i.id === itemId);
+  if (!item) return;
+
+  let price = item.price;
+  let resolvedSize = "";
+  if (Array.isArray(item.sizes) && item.sizes.length > 0) {
+    const matchedSize =
+      item.sizes.find((s) => s.label === (sizeLabel || selectedSizes[item.id])) || item.sizes[0];
+    price = matchedSize.price;
+    resolvedSize = matchedSize.label;
+  }
+
+  const cartKey = getCartKey(item.id, resolvedSize);
+  const current = orderState.items[cartKey];
+  orderState.items[cartKey] = {
+    itemId: item.id,
+    name: item.name,
+    size: resolvedSize,
+    price,
+    qty: (current?.qty || 0) + 1,
+  };
+  saveOrderState();
+  syncOrderContainers(item.id, "add");
+  renderOrderUI();
+}
+
+function updateOrderItemQty(cartKey, delta) {
+  const entry = orderState.items[cartKey];
+  if (!entry) return;
+
+  const nextQty = entry.qty + delta;
+  if (nextQty <= 0) {
+    delete orderState.items[cartKey];
+  } else {
+    entry.qty = nextQty;
+  }
+
+  saveOrderState();
+  syncOrderContainers(entry.itemId, nextQty <= 0 ? "removed" : delta > 0 ? "inc" : "dec");
+  renderOrderUI();
+}
+
+function syncOrderContainers(itemId, triggerAction = "") {
+  if (!menuData?.items) return;
+  const item = menuData.items.find((i) => i.id === itemId);
+  if (!item) return;
+
+  const activeSize = getActiveSizeForItem(item);
+  const sizeLabel = activeSize ? activeSize.label : "";
+  const cartKey = getCartKey(item.id, sizeLabel);
+  const containers = document.querySelectorAll(
+    `.card-order-actions[data-item-id="${CSS.escape(itemId)}"]`
+  );
+
+  containers.forEach((container) => {
+    const hadFocus = container.contains(document.activeElement);
+    const label = container.dataset.buttonLabel || "+ Add to Order";
+    container.dataset.cartKey = cartKey;
+    container.innerHTML = renderOrderActionHtml(item, label);
+
+    if (hadFocus) {
+      const targetBtn =
+        triggerAction === "add"
+          ? container.querySelector('[data-order-action="inc"]')
+          : triggerAction === "removed"
+            ? container.querySelector('[data-order-action="add"]')
+            : container.querySelector(`[data-order-action="${triggerAction}"]`);
+      targetBtn?.focus();
+    }
+  });
+}
+
+function getOrderTotals() {
+  let count = 0;
+  let total = 0;
+  Object.values(orderState.items).forEach((entry) => {
+    count += entry.qty;
+    total += entry.price * entry.qty;
+  });
+  return { count, total };
+}
+
+function renderOrderUI() {
+  const { count, total } = getOrderTotals();
+  const entries = Object.entries(orderState.items);
+
+  if (orderBar && orderBarCount && orderBarTotal) {
+    orderBarCount.textContent = `${count} ${count === 1 ? "item" : "items"}`;
+    orderBarTotal.textContent = `R${total.toFixed(2)}`;
+    orderBar.style.display = count > 0 ? "block" : "none";
+    document.body.classList.toggle("has-order-bar", count > 0);
+  }
+
+  if (orderDrawerTotal) {
+    orderDrawerTotal.textContent = `R${total.toFixed(2)}`;
+  }
+
+  if (copyOrderBtn) {
+    copyOrderBtn.disabled = count === 0;
+  }
+
+  if (clearOrderBtn) {
+    clearOrderBtn.hidden = count === 0;
+  }
+
+  if (orderItemsList && orderEmptyState) {
+    const activeBtn = orderItemsList.contains(document.activeElement)
+      ? document.activeElement.closest("[data-order-action]")
+      : null;
+    const focusedAction = activeBtn?.dataset.orderAction || "";
+    const focusedCartKey = activeBtn?.dataset.cartKey || "";
+
+    orderEmptyState.hidden = entries.length > 0;
+    orderItemsList.innerHTML = entries
+      .map(([cartKey, entry]) => {
+        const lineTotal = entry.price * entry.qty;
+        const sizeLine = entry.size ? `${escapeHtml(entry.size)} · ` : "";
+        const itemLabel = entry.size ? `${entry.name} (${entry.size})` : entry.name;
+        return `<li class="order-item-row">
+          <div class="order-item-info">
+            <div class="order-item-name">${escapeHtml(entry.name)}</div>
+            <div class="order-item-meta">${sizeLine}R${entry.price.toFixed(2)} each</div>
+          </div>
+          <div class="order-item-controls">
+            <div class="qty-stepper" role="group" aria-label="Quantity for ${escapeHtml(itemLabel)}">
+              <button type="button"
+                      class="qty-btn"
+                      data-order-action="dec"
+                      data-cart-key="${escapeHtml(cartKey)}"
+                      aria-label="Decrease quantity of ${escapeHtml(itemLabel)}">&minus;</button>
+              <span class="qty-value">${entry.qty}</span>
+              <button type="button"
+                      class="qty-btn"
+                      data-order-action="inc"
+                      data-cart-key="${escapeHtml(cartKey)}"
+                      aria-label="Increase quantity of ${escapeHtml(itemLabel)}">+</button>
+            </div>
+            <span class="order-item-subtotal">R${lineTotal.toFixed(2)}</span>
+          </div>
+        </li>`;
+      })
+      .join("");
+
+    if (focusedAction && focusedCartKey) {
+      const nextBtn = orderItemsList.querySelector(
+        `[data-order-action="${CSS.escape(focusedAction)}"][data-cart-key="${CSS.escape(focusedCartKey)}"]`
+      );
+      if (nextBtn) {
+        nextBtn.focus();
+      } else {
+        closeOrderBtn?.focus();
+      }
+    }
+  }
+
+  if (orderNotesInput && orderNotesInput.value !== orderState.notes) {
+    orderNotesInput.value = orderState.notes;
+  }
+}
+
+function openOrderDrawer() {
+  if (!orderDrawer || !orderBackdrop) return;
+  renderOrderUI();
+  orderBackdrop.hidden = false;
+  orderDrawer.hidden = false;
+  document.body.classList.add("drawer-open");
+  closeOrderBtn?.focus();
+}
+
+function closeOrderDrawer() {
+  if (!orderDrawer || !orderBackdrop || orderDrawer.hidden) return;
+  orderBackdrop.hidden = true;
+  orderDrawer.hidden = true;
+  document.body.classList.remove("drawer-open");
+  if (orderBar && orderBar.style.display !== "none") {
+    orderBarBtn?.focus();
+  }
+}
+
+function buildOrderSummaryText() {
+  const entries = Object.values(orderState.items);
+  if (entries.length === 0) return "";
+
+  const lines = [activeTable ? `Pizza Hut Order — Table ${activeTable}` : "Pizza Hut Order"];
+  let total = 0;
+
+  entries.forEach((entry) => {
+    const lineTotal = entry.price * entry.qty;
+    total += lineTotal;
+    const sizeSuffix = entry.size ? ` (${entry.size})` : "";
+    lines.push(`${entry.qty}x ${entry.name}${sizeSuffix} — R${lineTotal.toFixed(2)}`);
+  });
+
+  if (orderState.notes.trim()) {
+    lines.push(`Notes: ${orderState.notes.trim()}`);
+  }
+  lines.push(`Total: R${total.toFixed(2)}`);
+  return lines.join("\n");
+}
+
+async function copyOrderSummary() {
+  const text = buildOrderSummaryText();
+  if (!text) return;
+
+  let copied = false;
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      copied = false;
+    }
+  }
+
+  if (!copied) {
+    const helper = document.createElement("textarea");
+    helper.value = text;
+    helper.setAttribute("readonly", "");
+    helper.style.position = "fixed";
+    helper.style.opacity = "0";
+    document.body.appendChild(helper);
+    helper.select();
+    try {
+      copied = document.execCommand("copy");
+    } catch {
+      copied = false;
+    }
+    document.body.removeChild(helper);
+  }
+
+  if (copyOrderFeedback) {
+    clearTimeout(copyFeedbackTimer);
+    copyOrderFeedback.textContent = copied
+      ? "Copied! Show this summary to your waiter."
+      : "Could not auto-copy. Please copy from your browser or read items to your waiter.";
+    copyFeedbackTimer = setTimeout(() => {
+      copyOrderFeedback.textContent = "";
+    }, 4000);
+  }
+}
+
+function renderTableBadges() {
+  const label = activeTable ? `Table ${activeTable}` : "";
+  [tableBadge, drawerTableBadge].forEach((badge) => {
+    if (!badge) return;
+    badge.textContent = label;
+    badge.style.display = activeTable ? "inline-flex" : "none";
+  });
+}
+
+// --- Deal of the Day Banner ---
+function getFeaturedDeal() {
+  if (!menuData?.items) return null;
+  return (
+    menuData.items.find((i) => i.tags?.includes("deal") && i.tags?.includes("popular")) ||
+    menuData.items.find((i) => i.tags?.includes("deal")) ||
+    null
+  );
+}
+
+function renderDealBanner() {
+  if (!dealBanner) return;
+  const deal = getFeaturedDeal();
+  if (!deal || searchQuery || activeFilter) {
+    dealBanner.style.display = "none";
+    dealBanner.innerHTML = "";
+    return;
+  }
+
+  const servesBadge = deal.serves
+    ? `<span class="deal-serves">${escapeHtml(deal.serves)}</span>`
+    : "";
+
+  dealBanner.style.display = "block";
+  dealBanner.innerHTML = `
+    <div class="deal-banner-card">
+      <div class="deal-banner-meta">
+        <span class="deal-eyebrow">Deal of the Day</span>
+        ${servesBadge}
+      </div>
+      <div class="deal-banner-body">
+        <div>
+          <h2 class="deal-banner-title">${escapeHtml(deal.name)}</h2>
+          <p class="deal-banner-desc">${escapeHtml(deal.description)}</p>
+        </div>
+        <div class="deal-banner-actions">
+          <span class="deal-banner-price">R${deal.price.toFixed(2)}</span>
+          <div class="card-order-actions"
+               data-item-id="${escapeHtml(deal.id)}"
+               data-cart-key="${escapeHtml(deal.id)}"
+               data-button-label="+ Add Deal">
+            ${renderOrderActionHtml(deal, "+ Add Deal")}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 // --- Render Card ---
 function renderCard(item) {
-  const activeSize = Array.isArray(item.sizes)
-    ? item.sizes.find((s) => s.label === selectedSizes[item.id]) ||
-      item.sizes[0]
-    : null;
+  const activeSize = getActiveSizeForItem(item);
   const displayPrice = activeSize ? activeSize.price : item.price;
+  const sizeLabel = activeSize ? activeSize.label : "";
+  const cartKey = getCartKey(item.id, sizeLabel);
   const tagsHtml = renderItemTags(item);
   const sizeHtml = renderItemSizes(item);
 
@@ -303,6 +747,9 @@ function renderCard(item) {
         ${tagsHtml}
       </div>
       ${sizeHtml}
+      <div class="card-order-actions" data-item-id="${escapeHtml(item.id)}" data-cart-key="${escapeHtml(cartKey)}">
+        ${renderOrderActionHtml(item)}
+      </div>
     </div>
   </article>`;
 }
@@ -332,6 +779,7 @@ function renderMenu() {
   if (!menuData) return;
   const items = getFilteredItems();
 
+  renderDealBanner();
   renderCategoryCounts(items);
   updateSearchStatus(items.length);
 
@@ -418,17 +866,85 @@ function selectSize(itemId, sizeLabel, price) {
   buttons.forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.size === sizeLabel);
   });
+
+  syncOrderContainers(itemId);
 }
 
 // --- Event Handlers ---
 
-// Size button delegation
+function handleOrderActionClick(event) {
+  const actionBtn = event.target.closest("[data-order-action]");
+  if (!actionBtn) return false;
+
+  const action = actionBtn.dataset.orderAction;
+  if (action === "add") {
+    addItemToOrder(actionBtn.dataset.itemId, actionBtn.dataset.size || "");
+    return true;
+  }
+  if (action === "inc") {
+    updateOrderItemQty(actionBtn.dataset.cartKey, 1);
+    return true;
+  }
+  if (action === "dec") {
+    updateOrderItemQty(actionBtn.dataset.cartKey, -1);
+    return true;
+  }
+  return false;
+}
+
+// Size button & order action delegation
 menuGrid.addEventListener("click", (event) => {
+  if (handleOrderActionClick(event)) return;
+
   const btn = event.target.closest(".size-btn");
   if (!btn) return;
   const price = Number(btn.dataset.price);
   if (!Number.isFinite(price)) return;
   selectSize(btn.dataset.itemId, btn.dataset.size, price);
+});
+
+dealBanner?.addEventListener("click", (event) => {
+  handleOrderActionClick(event);
+});
+
+orderItemsList?.addEventListener("click", (event) => {
+  const actionBtn = event.target.closest("[data-order-action]");
+  if (!actionBtn) return;
+
+  const action = actionBtn.dataset.orderAction;
+  const cartKey = actionBtn.dataset.cartKey;
+  if (!cartKey) return;
+
+  if (action === "inc") {
+    updateOrderItemQty(cartKey, 1);
+  } else if (action === "dec") {
+    updateOrderItemQty(cartKey, -1);
+  }
+});
+
+orderBarBtn?.addEventListener("click", openOrderDrawer);
+closeOrderBtn?.addEventListener("click", closeOrderDrawer);
+orderBackdrop?.addEventListener("click", closeOrderDrawer);
+copyOrderBtn?.addEventListener("click", copyOrderSummary);
+
+clearOrderBtn?.addEventListener("click", () => {
+  const itemIds = new Set(Object.values(orderState.items).map((entry) => entry.itemId));
+  orderState.items = {};
+  saveOrderState();
+  itemIds.forEach((id) => syncOrderContainers(id, "removed"));
+  renderOrderUI();
+  closeOrderBtn?.focus();
+});
+
+orderNotesInput?.addEventListener("input", (event) => {
+  orderState.notes = event.target.value;
+  saveOrderState();
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && orderDrawer && !orderDrawer.hidden) {
+    closeOrderDrawer();
+  }
 });
 
 // Category pills (jump to section)
@@ -548,5 +1064,7 @@ resetFilterBtn.addEventListener("click", () => {
 });
 
 // --- Init ---
+renderTableBadges();
+renderOrderUI();
 syncStickyOffset();
 loadMenu();
