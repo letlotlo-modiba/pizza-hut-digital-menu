@@ -23,7 +23,7 @@
             "name": "Family Feast Deal",
             "description": "Two large 1-topping pizzas, garlic dough balls and 2L drink.",
             "price": 249.90,
-            "tags": ["deals", "popular"],
+            "tags": ["deal", "popular"],
             "dietary": [],
             "serves": "3-4 people"
         },
@@ -35,7 +35,7 @@
             "description": "Two medium pizzas and two drinks of choice.",
             "price": 159.90,
             "tags": ["deal"],
-            "dietry": [],
+            "dietary": [],
             "serves": "2 people"
         },
 
